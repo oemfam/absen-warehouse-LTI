@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Absensi Warehouse</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; background: #f0f4f8; color: #1e293b; }
+    body { padding: clamp(10px, 3vw, 28px); min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; }
+    .container {
+      width: 100%;
+      max-width: min(520px, 100%);
+      background: #ffffff;
+      padding: clamp(14px, 4vw, 26px);
+      border-radius: 16px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    .header { text-align: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 18px; }
+    .header h2 { margin: 0 0 6px 0; font-size: clamp(19px, 4.5vw, 24px); color: #0f172a; }
+    .date-badge { display: inline-block; background: #dbeafe; color: #1e40af; font-weight: 700; font-size: clamp(14px, 3.6vw, 17px); padding: 8px 14px; border-radius: 10px; margin-top: 4px; }
+    .timer-box {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .timer-label { font-size: clamp(12px, 3.2vw, 13px); font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.4px; }
+    .timer-clock {
+      font-size: clamp(20px, 5vw, 26px);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+    .timer-box.urgent { background: #fef2f2; border-color: #fca5a5; }
+    .timer-box.urgent .timer-clock { color: #b91c1c; }
+    .timer-box.closed-mode { background: #fffbeb; border-color: #fcd34d; }
+    .timer-box.closed-mode .timer-clock { color: #92400e; }
+    label { display: block; font-size: clamp(15px, 3.8vw, 18px); font-weight: 700; margin-bottom: 8px; color: #334155; }
+    .input-group { display: flex; gap: 8px; margin-bottom: 14px; width: 100%; }
+    input[type="tel"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
+      font-size: clamp(18px, 4.5vw, 22px);
+      font-weight: bold;
+      padding: 12px 14px;
+      border: 2px solid #94a3b8;
+      border-radius: 12px;
+      letter-spacing: 1px;
+    }
+    input[type="tel"]:focus { outline: none; border-color: #2563eb; }
+    .btn-cek {
+      flex: 0 0 auto;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 0 clamp(14px, 4vw, 22px);
+      font-size: clamp(16px, 4vw, 18px);
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-cek:disabled { background: #94a3b8; }
+    .card-info { background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 12px; padding: 14px; margin-bottom: 16px; word-wrap: break-word; }
+    .emp-name { font-size: clamp(18px, 4.2vw, 21px); font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .emp-team { font-size: clamp(13px, 3.5vw, 15px); color: #475569; }
+    .status-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+    @media (min-width: 560px) {
+      .container { max-width: 640px; }
+      .status-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .status-btn {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: clamp(15px, 3.8vw, 17px);
+      font-weight: 700;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      background: #fff;
+      color: #1e293b;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .status-btn.selected { border-color: #16a34a; background: #dcfce7; color: #14532d; }
+    .btn-submit { width: 100%; margin-top: 18px; padding: 15px; font-size: clamp(17px, 4.2vw, 20px); font-weight: 800; background: #16a34a; color: #fff; border: none; border-radius: 12px; cursor: pointer; }
+    .btn-submit:disabled { background: #94a3b8; cursor: not-allowed; }
+    .alert { padding: 14px 16px; border-radius: 12px; font-size: clamp(15px, 3.8vw, 17px); font-weight: 600; line-height: 1.45; margin-top: 12px; word-wrap: break-word; }
+    .alert-error { background: #fee2e2; color: #991b1b; border: 2px solid #fca5a5; }
+    .alert-success { background: #dcfce7; color: #166534; border: 2px solid #86efac; }
+    .alert-warn { background: #fef3c7; color: #92400e; border: 2px solid #fcd34d; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>ABSENSI WAREHOUSE</h2>
+      <div id="dateBanner" class="date-badge">Memuat jadwal...</div>
+      <div id="timerBox" class="timer-box">
+        <div id="timerLabel" class="timer-label">Sisa Waktu Absen (Batas 14.00 WIB)</div>
+        <div id="timerClock" class="timer-clock">--:--:--</div>
+      </div>
+    </div>
+
+    <div id="closedBox" class="alert alert-warn hidden"></div>
+
+    <div id="mainForm">
+      <label for="nikInput">Masukkan Nomor Karyawan:</label>
+      <div class="input-group">
+        <input type="tel" id="nikInput" inputmode="numeric" placeholder="Contoh: 74995" maxlength="8">
+        <button id="btnCek" class="btn-cek" type="button" onclick="cariKaryawan()">Cek</button>
+      </div>
+
+      <div id="msgBox" class="alert hidden"></div>
+
+      <div id="empSection" class="hidden">
+        <div class="card-info">
+          <div class="emp-name" id="empName">-</div>
+          <div class="emp-team" id="empTeam">-</div>
+        </div>
+
+        <div id="alreadyBox" class="alert alert-warn hidden"></div>
+
+        <div id="choiceSection">
+          <label>Pilih Status Kehadiran:</label>
+          <div class="status-grid" id="statusGrid">
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Hadir')"><span>Hadir</span><span>√</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Hadir Shift 2')"><span>Hadir Shift 2</span><span>√2</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Cuti')"><span>Cuti</span><span>C</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Sakit')"><span>Sakit</span><span>S</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Masuk Ganti Hari')"><span>Masuk Ganti Hari</span><span>√GH</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Libur Ganti Hari')"><span>Libur Ganti Hari</span><span>LGH</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Lembur di Hari Libur')"><span>Lembur di Hari Libur</span><span>OT</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Libur')"><span>Libur</span><span>-</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Izin Urusan Pribadi')"><span>Izin Urusan Pribadi</span><span>I</span></button>
+            <button type="button" class="status-btn" onclick="pilihStatus(this, 'Surat Tugas')"><span>Surat Tugas</span><span>ST</span></button>
+          </div>
+          <button id="btnSubmit" class="btn-submit" type="button" onclick="kirimAbsen()" disabled>KIRIM ABSEN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbwBjz99dosAfERJmC87eGPzf7vvNPpKLILjSHqtAfK9Hr6tyuQSEBblk5m4wS6jqMNngQ/exec";
+    const CLOSED_MSG = "Absen hari ini sudah ditutup pada pukul 14.00 WIB. Absen untuk besok akan dibuka kembali pukul 15.00 WIB. Jika belum absen, silakan segera hubungi admin.";
+    let selectedPilihan = "";
+    let currentNik = "";
+    let isServerOpen = true;
+    let wasOpen = true;
+    let reqCounter = 0;
+
+    function callApi(params, callback) {
+      const cbName = "absenCb_" + (++reqCounter) + "_" + Date.now();
+      const script = document.createElement("script");
+      const query = new URLSearchParams(Object.assign({}, params, { callback: cbName }));
+
+      window[cbName] = function(data) {
+        delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+        callback(data);
+      };
+
+      script.onerror = function() {
+        delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+        callback({ status: "ERROR", success: false, message: "Gagal terhubung ke server absensi." });
+      };
+
+      script.src = API_URL + "?" + query.toString();
+      document.body.appendChild(script);
+    }
+
+    function getWibNowParts() {
+      const now = new Date();
+      const formatter = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+      const parts = {};
+      formatter.formatToParts(now).forEach(p => {
+        if (p.type !== "literal") parts[p.type] = Number(p.value);
+      });
+      return parts;
+    }
+
+    function formatHMS(totalSeconds) {
+      const clamped = Math.max(0, Math.floor(totalSeconds));
+      const h = String(Math.floor(clamped / 3600)).padStart(2, "0");
+      const m = String(Math.floor((clamped % 3600) / 60)).padStart(2, "0");
+      const s = String(clamped % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function applyClosedState(messageText) {
+      document.getElementById("dateBanner").innerText = "ABSEN DITUTUP";
+      document.getElementById("mainForm").classList.add("hidden");
+      const closedBox = document.getElementById("closedBox");
+      closedBox.innerText = messageText || CLOSED_MSG;
+      closedBox.classList.remove("hidden");
+    }
+
+    function updateCountdown() {
+      const p = getWibNowParts();
+      const secNow = p.hour * 3600 + p.minute * 60 + p.second;
+      const sec14 = 14 * 3600;
+      const sec15 = 15 * 3600;
+
+      const timerBox = document.getElementById("timerBox");
+      const timerLabel = document.getElementById("timerLabel");
+      const timerClock = document.getElementById("timerClock");
+
+      if (p.hour === 14) {
+        if (wasOpen) {
+          wasOpen = false;
+          isServerOpen = false;
+          applyClosedState(CLOSED_MSG);
+        }
+        timerBox.className = "timer-box closed-mode";
+        timerLabel.innerText = "Dibuka Kembali Pukul 15.00 WIB Dalam";
+        timerClock.innerText = formatHMS(sec15 - secNow);
+        return;
+      }
+
+      let remainingSec;
+      if (secNow < sec14) {
+        remainingSec = sec14 - secNow;
+      } else {
+        remainingSec = (24 * 3600 - secNow) + sec14;
+      }
+
+      timerLabel.innerText = "Sisa Waktu Absen (Batas 14.00 WIB)";
+      timerClock.innerText = formatHMS(remainingSec);
+
+      if (remainingSec <= 3600) {
+        timerBox.className = "timer-box urgent";
+      } else {
+        timerBox.className = "timer-box";
+      }
+
+      if (!wasOpen && isServerOpen) {
+        wasOpen = true;
+        location.reload();
+      }
+    }
+
+    window.onload = function() {
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+
+      callApi({ action: "info" }, function(info) {
+        if (!info || info.status === "ERROR") {
+          document.getElementById("dateBanner").innerText = "GANGGUAN JARINGAN";
+          showMsg(info && info.message ? info.message : "Tidak dapat memuat jadwal.", "alert-error");
+          return;
+        }
+        if (!info.isOpen) {
+          isServerOpen = false;
+          wasOpen = false;
+          applyClosedState(info.message);
+        } else {
+          isServerOpen = true;
+          wasOpen = true;
+          document.getElementById("dateBanner").innerText = info.displayDate;
+        }
+      });
+    };
+
+    function cariKaryawan() {
+      const nik = document.getElementById("nikInput").value.trim();
+      if (!nik) return;
+
+      const btn = document.getElementById("btnCek");
+      btn.disabled = true;
+      btn.innerText = "...";
+      hideMsg();
+      document.getElementById("empSection").classList.add("hidden");
+      selectedPilihan = "";
+      document.getElementById("btnSubmit").disabled = true;
+      document.querySelectorAll(".status-btn").forEach(b => b.classList.remove("selected"));
+
+      callApi({ action: "check", nik: nik }, function(res) {
+        btn.disabled = false;
+        btn.innerText = "Cek";
+
+        if (!res) {
+          showMsg("Respons kosong dari server.", "alert-error");
+          return;
+        }
+        if (res.status === "CLOSED") {
+          isServerOpen = false;
+          wasOpen = false;
+          applyClosedState(res.message);
+          return;
+        }
+        if (res.status !== "OK") {
+          showMsg(res.message, "alert-error");
+          return;
+        }
+
+        currentNik = res.nik;
+        document.getElementById("empName").innerText = res.name;
+        document.getElementById("empTeam").innerText = "Tim: " + res.team + " | NIK: " + res.nik;
+        document.getElementById("empSection").classList.remove("hidden");
+
+        if (res.alreadyFilled) {
+          const ab = document.getElementById("alreadyBox");
+          ab.innerText = `Anda sudah absen untuk tanggal ini (${res.currentStatus}). Jika ingin mengubah, silakan hubungi Admin.`;
+          ab.classList.remove("hidden");
+          document.getElementById("choiceSection").classList.add("hidden");
+        } else {
+          document.getElementById("alreadyBox").classList.add("hidden");
+          document.getElementById("choiceSection").classList.remove("hidden");
+        }
+      });
+    }
+
+    function pilihStatus(el, pilihan) {
+      document.querySelectorAll(".status-btn").forEach(b => b.classList.remove("selected"));
+      el.classList.add("selected");
+      selectedPilihan = pilihan;
+      document.getElementById("btnSubmit").disabled = false;
+    }
+
+    function kirimAbsen() {
+      if (!currentNik || !selectedPilihan) return;
+      const btn = document.getElementById("btnSubmit");
+      btn.disabled = true;
+      btn.innerText = "MENYIMPAN...";
+
+      callApi({ action: "submit", nik: currentNik, pilihan: selectedPilihan }, function(res) {
+        btn.innerText = "KIRIM ABSEN";
+        if (res && res.success) {
+          document.getElementById("empSection").classList.add("hidden");
+          document.getElementById("nikInput").value = "";
+          showMsg(res.message, "alert-success");
+        } else {
+          btn.disabled = false;
+          showMsg((res && res.message) || "Gagal menyimpan absen.", "alert-error");
+        }
+      });
+    }
+
+    function showMsg(text, cls) {
+      const box = document.getElementById("msgBox");
+      box.className = "alert " + cls;
+      box.innerText = text;
+      box.classList.remove("hidden");
+    }
+
+    function hideMsg() {
+      document.getElementById("msgBox").classList.add("hidden");
+    }
+  </script>
+</body>
+</html>
