@@ -7,7 +7,7 @@
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
     html, body { margin: 0; padding: 0; width: 100%; overflow-x: hidden; background: #f0f4f8; color: #1e293b; }
-    body { padding: clamp(10px, 3vw, 28px); min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; }
+    body { padding: clamp(10px, 3vw, 28px); min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; position: relative; }
     .container {
       width: 100%;
       max-width: min(520px, 100%);
@@ -15,6 +15,8 @@
       padding: clamp(14px, 4vw, 26px);
       border-radius: 16px;
       box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      position: relative;
+      z-index: 5;
     }
     .header { text-align: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 18px; }
     .header h2 { margin: 0 0 6px 0; font-size: clamp(19px, 4.5vw, 24px); color: #0f172a; }
@@ -97,9 +99,72 @@
     .alert-success { background: #dcfce7; color: #166534; border: 2px solid #86efac; }
     .alert-warn { background: #fef3c7; color: #92400e; border: 2px solid #fcd34d; }
     .hidden { display: none; }
+
+    /* Banner Ulang Tahun */
+    .bday-banner {
+      margin-bottom: 14px;
+      padding: 16px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #fef08a 0%, #fde047 50%, #fbcfe8 100%);
+      border: 2.5px solid #eab308;
+      text-align: center;
+      box-shadow: 0 8px 22px rgba(234, 179, 8, 0.25);
+      animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .bday-emoji { font-size: 36px; line-height: 1.1; margin-bottom: 4px; }
+    .bday-title { font-size: clamp(18px, 4.6vw, 22px); font-weight: 900; color: #854d0e; }
+    .bday-sub { font-size: clamp(13px, 3.5vw, 15px); font-weight: 700; color: #713f12; margin-top: 4px; }
+    @keyframes popIn {
+      0% { transform: scale(0.82); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Layer Bubble Multi-Bahasa Melayang */
+    #bdayBubbleLayer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 20;
+    }
+    .bday-bubble {
+      position: absolute;
+      bottom: -80px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: clamp(13px, 3.5vw, 16px);
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(4px);
+      animation: floatUpBubble var(--dur, 7s) linear forwards;
+    }
+    @keyframes floatUpBubble {
+      0% {
+        transform: translateY(0) translateX(0) scale(0.85);
+        opacity: 0;
+      }
+      12% {
+        opacity: 0.96;
+        transform: translateY(-12vh) translateX(var(--sway, 18px)) scale(1);
+      }
+      50% {
+        transform: translateY(-52vh) translateX(calc(var(--sway, 18px) * -1)) scale(1.04);
+      }
+      88% {
+        opacity: 0.95;
+      }
+      100% {
+        transform: translateY(-112vh) translateX(var(--sway, 18px)) scale(0.95);
+        opacity: 0;
+      }
+    }
   </style>
 </head>
 <body>
+  <div id="bdayBubbleLayer" class="hidden"></div>
+
   <div class="container">
     <div class="header">
       <h2>ABSENSI WAREHOUSE</h2>
@@ -122,6 +187,8 @@
       <div id="msgBox" class="alert hidden"></div>
 
       <div id="empSection" class="hidden">
+        <div id="bdayBanner" class="bday-banner hidden"></div>
+
         <div class="card-info">
           <div class="emp-name" id="empName">-</div>
           <div class="emp-team" id="empTeam">-</div>
@@ -149,14 +216,126 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwBjz99dosAfERJmC87eGPzf7vvNPpKLILjSHqtAfK9Hr6tyuQSEBblk5m4wS6jqMNngQ/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyWfwAvNTiNkPGOaVnwN6tHkhrr5CDU-caZPWhcqiM0RMbzMaXJZmG6Jr-HD5ZFxrRb/exec";
     const CLOSED_MSG = "Absen hari ini sudah ditutup pada pukul 14.00 WIB. Absen untuk besok akan dibuka kembali pukul 15.00 WIB. Jika belum absen, silakan segera hubungi admin.";
     let selectedPilihan = "";
     let currentNik = "";
     let isServerOpen = true;
     let wasOpen = true;
     let reqCounter = 0;
+
+    let bubbleTimer = null;
+    let fireworkTimer = null;
+    let langIdx = 0;
+
+    const BIRTHDAY_GREETINGS = [
+      { flag: "🇮🇩", text: "Selamat Ulang Tahun!" },
+      { flag: "🇨🇳", text: "生日快乐！" },
+      { flag: "🇺🇸", text: "Happy Birthday!" },
+      { flag: "🇯🇵", text: "お誕生日おめでとう！" },
+      { flag: "🇰🇷", text: "생일 축하해요!" },
+      { flag: "🇪🇸", text: "¡Feliz Cumpleaños!" },
+      { flag: "🇫🇷", text: "Joyeux Anniversaire!" },
+      { flag: "🇹🇭", text: "สุขสันต์วันเกิด!" },
+      { flag: "🇩🇪", text: "Alles Gute zum Geburtstag!" },
+      { flag: "🇦🇪", text: "عيد ميلاد سعيد!" }
+    ];
+
+    const BUBBLE_THEMES = [
+      { bg: "#fef08a", color: "#854d0e" },
+      { bg: "#fbcfe8", color: "#831843" },
+      { bg: "#bae6fd", color: "#0c4a6e" },
+      { bg: "#bbf7d0", color: "#14532d" },
+      { bg: "#ddd6fe", color: "#4c1d95" },
+      { bg: "#fed7aa", color: "#7c2d12" }
+    ];
+
+    function launchFireworksBurst(intense) {
+      if (typeof confetti !== "function") return;
+      if (intense) {
+        confetti({ particleCount: 110, spread: 85, origin: { y: 0.58 } });
+        setTimeout(() => confetti({ particleCount: 75, angle: 60, spread: 65, origin: { x: 0.05, y: 0.7 } }), 250);
+        setTimeout(() => confetti({ particleCount: 75, angle: 120, spread: 65, origin: { x: 0.95, y: 0.7 } }), 450);
+      } else {
+        const xPos = 0.15 + Math.random() * 0.7;
+        const yPos = 0.25 + Math.random() * 0.4;
+        confetti({ particleCount: 45, spread: 70, origin: { x: xPos, y: yPos } });
+      }
+    }
+
+    function spawnBirthdayBubble(empName) {
+      const layer = document.getElementById("bdayBubbleLayer");
+      if (!layer || layer.classList.contains("hidden")) return;
+
+      const item = BIRTHDAY_GREETINGS[langIdx % BIRTHDAY_GREETINGS.length];
+      const theme = BUBBLE_THEMES[langIdx % BUBBLE_THEMES.length];
+      langIdx++;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bday-bubble";
+      bubble.style.background = theme.bg;
+      bubble.style.color = theme.color;
+      bubble.style.left = (6 + Math.random() * 72) + "%";
+      bubble.style.setProperty("--dur", (6.5 + Math.random() * 3.5).toFixed(1) + "s");
+      bubble.style.setProperty("--sway", (Math.random() > 0.5 ? 24 : -24) + "px");
+      bubble.innerHTML = `${item.flag} <b>${item.text}</b> <span style="opacity:0.85;">• ${empName}</span>`;
+
+      layer.appendChild(bubble);
+      setTimeout(() => {
+        if (bubble.parentNode) bubble.parentNode.removeChild(bubble);
+      }, 10500);
+    }
+
+    function startBirthdayCelebration(empName, age) {
+      stopBirthdayCelebration(false);
+
+      const banner = document.getElementById("bdayBanner");
+      const usiaTxt = age ? ` yang ke-${age}` : "";
+      banner.innerHTML = `
+        <div class="bday-emoji">🎂🎉🥳🎆</div>
+        <div class="bday-title">SELAMAT ULANG TAHUN, ${empName.toUpperCase()}!</div>
+        <div class="bday-sub">
+          Selamat bertambah usia${usiaTxt}! Semoga sehat selalu, penuh berkah, dan sukses terus bersama tim Warehouse LTI!
+        </div>
+      `;
+      banner.classList.remove("hidden");
+
+      const layer = document.getElementById("bdayBubbleLayer");
+      layer.classList.remove("hidden");
+
+      launchFireworksBurst(true);
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => spawnBirthdayBubble(empName), i * 350);
+      }
+
+      bubbleTimer = setInterval(() => spawnBirthdayBubble(empName), 1150);
+      fireworkTimer = setInterval(() => launchFireworksBurst(false), 3600);
+    }
+
+    function stopBirthdayCelebration(hideBanner = true) {
+      if (bubbleTimer) {
+        clearInterval(bubbleTimer);
+        bubbleTimer = null;
+      }
+      if (fireworkTimer) {
+        clearInterval(fireworkTimer);
+        fireworkTimer = null;
+      }
+      const layer = document.getElementById("bdayBubbleLayer");
+      if (layer) {
+        layer.innerHTML = "";
+        layer.classList.add("hidden");
+      }
+      if (hideBanner) {
+        const banner = document.getElementById("bdayBanner");
+        if (banner) {
+          banner.innerHTML = "";
+          banner.classList.add("hidden");
+        }
+      }
+    }
 
     function callApi(params, callback) {
       const cbName = "absenCb_" + (++reqCounter) + "_" + Date.now();
@@ -207,6 +386,7 @@
     }
 
     function applyClosedState(messageText) {
+      stopBirthdayCelebration(true);
       document.getElementById("dateBanner").innerText = "ABSEN DITUTUP";
       document.getElementById("mainForm").classList.add("hidden");
       const closedBox = document.getElementById("closedBox");
@@ -284,6 +464,8 @@
       const nik = document.getElementById("nikInput").value.trim();
       if (!nik) return;
 
+      stopBirthdayCelebration(true);
+
       const btn = document.getElementById("btnCek");
       btn.disabled = true;
       btn.innerText = "...";
@@ -317,6 +499,10 @@
         document.getElementById("empTeam").innerText = "Tim: " + res.team + " | NIK: " + res.nik;
         document.getElementById("empSection").classList.remove("hidden");
 
+        if (res.isBirthday) {
+          startBirthdayCelebration(res.name, res.birthdayAge);
+        }
+
         if (res.alreadyFilled) {
           const ab = document.getElementById("alreadyBox");
           ab.innerText = `Anda sudah absen untuk tanggal ini (${res.currentStatus}). Jika ingin mengubah, silakan hubungi Admin.`;
@@ -348,6 +534,9 @@
           document.getElementById("empSection").classList.add("hidden");
           document.getElementById("nikInput").value = "";
           showMsg(res.message, "alert-success");
+          if (res.isBirthday) {
+            launchFireworksBurst(true);
+          }
         } else {
           btn.disabled = false;
           showMsg((res && res.message) || "Gagal menyimpan absen.", "alert-error");
