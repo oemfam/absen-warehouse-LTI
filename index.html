@@ -141,25 +141,36 @@
       animation: floatUpBubble var(--dur, 7s) linear forwards;
     }
     @keyframes floatUpBubble {
-      0% {
-        transform: translateY(0) translateX(0) scale(0.85);
-        opacity: 0;
-      }
-      12% {
-        opacity: 0.96;
-        transform: translateY(-12vh) translateX(var(--sway, 18px)) scale(1);
-      }
-      50% {
-        transform: translateY(-52vh) translateX(calc(var(--sway, 18px) * -1)) scale(1.04);
-      }
-      88% {
-        opacity: 0.95;
-      }
-      100% {
-        transform: translateY(-112vh) translateX(var(--sway, 18px)) scale(0.95);
-        opacity: 0;
-      }
+      0% { transform: translateY(0) translateX(0) scale(0.85); opacity: 0; }
+      12% { opacity: 0.96; transform: translateY(-12vh) translateX(var(--sway, 18px)) scale(1); }
+      50% { transform: translateY(-52vh) translateX(calc(var(--sway, 18px) * -1)) scale(1.04); }
+      88% { opacity: 0.95; }
+      100% { transform: translateY(-112vh) translateX(var(--sway, 18px)) scale(0.95); opacity: 0; }
     }
+
+    /* Rekap Kehadiran Read-Only */
+    .history-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+    }
+    .history-title { font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
+    .history-note { font-size: 12px; color: #64748b; margin-bottom: 10px; }
+    .history-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .h-item { border-radius: 8px; padding: 6px 4px; text-align: center; border: 1px solid #cbd5e1; background: #ffffff; }
+    .h-day { font-size: 11px; font-weight: 700; color: #475569; }
+    .h-val { font-size: 13px; font-weight: 800; margin-top: 2px; color: #0f172a; }
+    .h-empty { background: #f1f5f9; border-style: dashed; }
+    .h-empty .h-val { color: #94a3b8; font-size: 11px; font-weight: 600; }
+    .h-alpa { background: #fee2e2; border-color: #fca5a5; }
+    .h-alpa .h-val { color: #b91c1c; }
+    .h-off { background: #1e293b; border-color: #0f172a; }
+    .h-off .h-day { color: #cbd5e1; }
+    .h-off .h-val { color: #ffffff; }
+    .h-ok { background: #dcfce7; border-color: #86efac; }
+    .h-ok .h-val { color: #166534; }
   </style>
 </head>
 <body>
@@ -212,13 +223,19 @@
           </div>
           <button id="btnSubmit" class="btn-submit" type="button" onclick="kirimAbsen()" disabled>KIRIM ABSEN</button>
         </div>
+
+        <div id="historySection" class="history-box hidden">
+          <div class="history-title">Rekap Kehadiran Bulan Ini (Hanya Lihat)</div>
+          <div class="history-note">Menampilkan tanggal 1 s/d tanggal aktif. Perubahan data hari sebelumnya silakan hubungi Admin.</div>
+          <div id="historyGrid" class="history-grid"></div>
+        </div>
       </div>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwBjz99dosAfERJmC87eGPzf7vvNPpKLILjSHqtAfK9Hr6tyuQSEBblk5m4wS6jqMNngQ/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyWfwAvNTiNkPGOaVnwN6tHkhrr5CDU-caZPWhcqiM0RMbzMaXJZmG6Jr-HD5ZFxrRb/exec";
     const CLOSED_MSG = "Absen hari ini sudah ditutup pada pukul 14.00 WIB. Absen untuk besok akan dibuka kembali pukul 15.00 WIB. Jika belum absen, silakan segera hubungi admin.";
     let selectedPilihan = "";
     let currentNik = "";
@@ -335,6 +352,38 @@
           banner.classList.add("hidden");
         }
       }
+    }
+
+    function renderHistory(list) {
+      const box = document.getElementById("historySection");
+      const grid = document.getElementById("historyGrid");
+      if (!Array.isArray(list) || list.length === 0) {
+        grid.innerHTML = "";
+        box.classList.add("hidden");
+        return;
+      }
+
+      grid.innerHTML = list.map(item => {
+        let cls = "h-ok";
+        let labelVal = item.code;
+        if (item.code === "KOSONG") {
+          cls = "h-empty";
+          labelVal = "Kosong";
+        } else if (item.code === "A") {
+          cls = "h-alpa";
+        } else if (item.code === "-") {
+          cls = "h-off";
+        }
+
+        return `
+          <div class="h-item ${cls}">
+            <div class="h-day">Tgl ${item.day}</div>
+            <div class="h-val">${labelVal}</div>
+          </div>
+        `;
+      }).join("");
+
+      box.classList.remove("hidden");
     }
 
     function callApi(params, callback) {
@@ -471,6 +520,7 @@
       btn.innerText = "...";
       hideMsg();
       document.getElementById("empSection").classList.add("hidden");
+      document.getElementById("historySection").classList.add("hidden");
       selectedPilihan = "";
       document.getElementById("btnSubmit").disabled = true;
       document.querySelectorAll(".status-btn").forEach(b => b.classList.remove("selected"));
@@ -512,6 +562,8 @@
           document.getElementById("alreadyBox").classList.add("hidden");
           document.getElementById("choiceSection").classList.remove("hidden");
         }
+
+        renderHistory(res.history);
       });
     }
 
