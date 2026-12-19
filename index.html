@@ -180,13 +180,32 @@
     .h-val { font-size: 13px; font-weight: 800; margin-top: 2px; color: #0f172a; }
     .h-empty { background: #f1f5f9; border-style: dashed; }
     .h-empty .h-val { color: #94a3b8; font-size: 11px; font-weight: 600; }
-    .h-alpa { background: #fee2e2; border-color: #fca5a5; }
-    .h-alpa .h-val { color: #b91c1c; }
+    
     .h-off { background: #1e293b; border-color: #0f172a; }
     .h-off .h-day { color: #cbd5e1; }
     .h-off .h-val { color: #ffffff; }
     .h-ok { background: #dcfce7; border-color: #86efac; }
     .h-ok .h-val { color: #166534; }
+
+    .h-cuti { background: #00ffff; border-color: #06b6d4; }
+    .h-cuti .h-day { color: #083344; }
+    .h-cuti .h-val { color: #083344; }
+
+    .h-sakit { background: #ffff00; border-color: #eab308; }
+    .h-sakit .h-day { color: #422006; }
+    .h-sakit .h-val { color: #422006; }
+
+    .h-alpa { background: #ff0000; border-color: #b91c1c; }
+    .h-alpa .h-day { color: #fee2e2; }
+    .h-alpa .h-val { color: #ffffff; }
+
+    .h-izin { background: #92d050; border-color: #65a30d; }
+    .h-izin .h-day { color: #1a2e05; }
+    .h-izin .h-val { color: #1a2e05; }
+
+    .h-darkcode { background: #0f172a; border-color: #020617; }
+    .h-darkcode .h-day { color: #cbd5e1; }
+    .h-darkcode .h-val { color: #ffffff; }
   </style>
 </head>
 <body>
@@ -403,15 +422,25 @@
       }
 
       sorted.forEach(item => {
+        const codeUpper = String(item.code || "").trim().toUpperCase();
         let cls = "h-ok";
         let labelVal = item.code;
-        if (item.code === "KOSONG") {
+
+        if (codeUpper === "KOSONG") {
           cls = "h-empty";
           labelVal = "Kosong";
-        } else if (item.code === "A") {
+        } else if (codeUpper === "C") {
+          cls = "h-cuti";
+        } else if (codeUpper === "S") {
+          cls = "h-sakit";
+        } else if (codeUpper === "A") {
           cls = "h-alpa";
-        } else if (item.code === "-") {
+        } else if (codeUpper === "I") {
+          cls = "h-izin";
+        } else if (codeUpper === "-") {
           cls = "h-off";
+        } else if (codeUpper === "LGH" || codeUpper === "OT") {
+          cls = "h-darkcode";
         }
 
         htmlParts.push(`
