@@ -158,7 +158,23 @@
     }
     .history-title { font-size: 15px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
     .history-note { font-size: 12px; color: #64748b; margin-bottom: 10px; }
+    .history-dow {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .dow-cell {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #475569;
+      padding: 4px 2px;
+      background: #e2e8f0;
+      border-radius: 6px;
+    }
     .history-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .h-spacer { min-height: 46px; }
     .h-item { border-radius: 8px; padding: 6px 4px; text-align: center; border: 1px solid #cbd5e1; background: #ffffff; }
     .h-day { font-size: 11px; font-weight: 700; color: #475569; }
     .h-val { font-size: 13px; font-weight: 800; margin-top: 2px; color: #0f172a; }
@@ -226,7 +242,16 @@
 
         <div id="historySection" class="history-box hidden">
           <div class="history-title">Rekap Kehadiran Bulan Ini (Hanya Lihat)</div>
-          <div class="history-note">Menampilkan tanggal 1 s/d tanggal aktif. Perubahan data hari sebelumnya silakan hubungi Admin.</div>
+          <div class="history-note">Kalender Senin–Minggu s/d tanggal aktif. Perubahan data hari sebelumnya silakan hubungi Admin.</div>
+          <div class="history-dow">
+            <div class="dow-cell">Sen</div>
+            <div class="dow-cell">Sel</div>
+            <div class="dow-cell">Rab</div>
+            <div class="dow-cell">Kam</div>
+            <div class="dow-cell">Jum</div>
+            <div class="dow-cell">Sab</div>
+            <div class="dow-cell">Min</div>
+          </div>
           <div id="historyGrid" class="history-grid"></div>
         </div>
       </div>
@@ -354,7 +379,7 @@
       }
     }
 
-    function renderHistory(list) {
+    function renderHistory(list, year, month) {
       const box = document.getElementById("historySection");
       const grid = document.getElementById("historyGrid");
       if (!Array.isArray(list) || list.length === 0) {
@@ -363,7 +388,21 @@
         return;
       }
 
-      grid.innerHTML = list.map(item => {
+      const sorted = list.slice().sort((a, b) => a.day - b.day);
+      const firstDay = sorted[0].day;
+      const y = Number(year) || getWibNowParts().year;
+      const m = Number(month) || getWibNowParts().month;
+
+      // JS getDay(): 0=Minggu, 1=Senin ... 6=Sabtu -> ubah ke Senin=0 ... Minggu=6
+      const jsDow = new Date(y, m - 1, firstDay).getDay();
+      const leadingBlanks = (jsDow + 6) % 7;
+
+      const htmlParts = [];
+      for (let i = 0; i < leadingBlanks; i++) {
+        htmlParts.push(`<div class="h-spacer" aria-hidden="true"></div>`);
+      }
+
+      sorted.forEach(item => {
         let cls = "h-ok";
         let labelVal = item.code;
         if (item.code === "KOSONG") {
@@ -375,14 +414,15 @@
           cls = "h-off";
         }
 
-        return `
+        htmlParts.push(`
           <div class="h-item ${cls}">
             <div class="h-day">Tgl ${item.day}</div>
             <div class="h-val">${labelVal}</div>
           </div>
-        `;
-      }).join("");
+        `);
+      });
 
+      grid.innerHTML = htmlParts.join("");
       box.classList.remove("hidden");
     }
 
@@ -563,7 +603,7 @@
           document.getElementById("choiceSection").classList.remove("hidden");
         }
 
-        renderHistory(res.history);
+        renderHistory(res.history, res.historyYear, res.historyMonth);
       });
     }
 
